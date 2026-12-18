@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>Neuronales Netz – Lernlabor</title><style>
+:root{color-scheme:light dark;--background:light-dark(#fff,#131721);--foreground:light-dark(#182334,#eef2f8);--border:light-dark(#d5dce5,#3d4758);--viz-series-1:light-dark(#215eaa,#75b5ff);--viz-series-2:light-dark(#ad5618,#ffba75);--muted:light-dark(#f2f5f9,#252d3b);--muted-foreground:light-dark(#526174,#c2ccda)}
+*{box-sizing:border-box}body{margin:0;background:var(--background);color:var(--foreground);font:16px/1.5 system-ui,sans-serif}main{max-width:1000px;margin:0 auto;padding:24px}header{margin-bottom:20px}h1{font-size:clamp(25px,4vw,36px);line-height:1.2;margin:0 0 8px}h2{font-size:20px;margin:0}h3{font-size:16px;margin:0}.subtitle{color:var(--muted-foreground);margin:0}.form-label{font-size:14px}.form-select,.btn{font:inherit;color:var(--foreground);background:var(--background);border:1px solid var(--border);border-radius:8px;padding:8px}.btn,.form-select{cursor:pointer}.btn-primary{background:var(--viz-series-1);color:light-dark(#fff,#0e1725);border-color:transparent}.btn:hover{filter:brightness(.93)}.viz-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.card{padding:12px;background:var(--muted);border-radius:10px}.viz-stat-value{font-size:25px;font-weight:600}.text-small{font-size:13px}.cursor-interaction{cursor:pointer}footer{margin-top:24px;font-size:13px;color:var(--muted-foreground)}@media(max-width:500px){main{padding:12px}}
+</style></head><body><main><header><h1>Neuronales Netz – Lernlabor</h1><p class="subtitle">Trainiere ein Netz mit synthetischen XOR-Daten und untersuche Gewichte, Fehler und Generalisierung.</p></header><div id="wbs-neural">
+  <style>
+    #wbs-neural {display:grid;gap:14px}
+    #wbs-neural .controls {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+    #wbs-neural label {display:grid;gap:4px}
+    #wbs-neural .plots {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}
+    #wbs-neural svg {width:100%;display:block;overflow:visible}
+    #wbs-neural svg text {fill:var(--foreground);font-size:12px}
+    #wbs-neural .actions {display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    #wbs-neural .legend {display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+    #wbs-neural .swatch {display:inline-block;width:12px;height:4px;vertical-align:middle;margin-right:5px}
+    #wbs-neural .metric {font-variant-numeric:tabular-nums}
+  </style>
+  <h2>Neuronales Netz: XOR-Klassifikation</h2>
+  <div class="controls">
+    <label class="form-label">Versteckte Schichten<select id="nn-depth" class="form-select"><option value="0">0 – linear</option><option value="1" selected>1 Schicht</option><option value="2">2 Schichten</option></select></label>
+    <label class="form-label">Neuronen je Schicht<select id="nn-width" class="form-select"><option>2</option><option selected>4</option><option>8</option></select></label>
+    <label class="form-label">Trainingsdaten<select id="nn-data" class="form-select"><option value="clean">64, korrekt</option><option value="small">16, korrekt</option><option value="noise">16, 25 % falsch</option></select></label>
+    <label class="form-label">Lernrate<select id="nn-rate" class="form-select"><option>0.03</option><option selected>0.3</option><option>1</option></select></label>
+    <label class="form-label">L2-Regularisierung<select id="nn-l2" class="form-select"><option value="0">Aus</option><option value="0.001">0,001</option><option value="0.03">0,03</option></select></label>
+    <label class="form-label">Beispielpunkt<select id="nn-sample" class="form-select"><option value="0">−0,8 / −0,8 → 0</option><option value="1" selected>−0,8 / +0,8 → 1</option><option value="2">+0,8 / −0,8 → 1</option><option value="3">+0,8 / +0,8 → 0</option></select></label>
+  </div>
+  <div class="actions">
+    <button class="btn btn-primary" id="nn-step">1 Lernschritt</button><button class="btn" id="nn-100">100 Epochen</button><button class="btn" id="nn-1000">1.000 Epochen</button><button class="btn" id="nn-reset">Neu starten</button><span id="nn-epoch" class="metric" aria-live="polite"></span>
+  </div>
+  <svg id="nn-net" height="250" role="img" aria-label="Netzdiagramm mit Aktivierungen und gewichteten Verbindungen"></svg>
+  <div class="legend text-small"><span><span class="swatch" style="background:var(--viz-series-1)"></span>positives Gewicht</span><span><span class="swatch" style="background:var(--viz-series-2)"></span>negatives Gewicht</span><span>Linienstärke = Gewichtsbetrag</span></div>
+  <div id="nn-detail" class="text-small metric"></div>
+  <div class="viz-grid">
+    <div class="card viz-stat"><div class="text-small">Ausgabe / Soll</div><div class="viz-stat-value metric" id="nn-output"></div></div>
+    <div class="card viz-stat"><div class="text-small">Abweichung |y − ŷ|</div><div class="viz-stat-value metric" id="nn-error"></div></div>
+    <div class="card viz-stat"><div class="text-small">Genauigkeit Training / Validierung</div><div class="viz-stat-value metric" id="nn-accuracy"></div></div>
+  </div>
+  <div class="plots">
+    <div><h3>Entscheidungsfläche</h3><svg id="nn-map" height="230" role="img" aria-label="Entscheidungsfläche im Eingaberaum; Trainingspunkte als Kreise und Quadrate"></svg><div class="legend text-small"><span><span class="swatch" style="background:var(--viz-series-2)"></span>○ Klasse 0</span><span><span class="swatch" style="background:var(--viz-series-1)"></span>■ Klasse 1</span></div></div>
+    <div><h3>Verlust im Training</h3><svg id="nn-loss" height="230" role="img" aria-label="Verlauf des Kreuzentropieverlusts für Training und Validierung"></svg><div class="legend text-small"><span><span class="swatch" style="background:var(--viz-series-1)"></span>Training</span><span><span class="swatch" style="background:var(--viz-series-2)"></span>Validierung</span></div></div>
+  </div>
+</div>
+<script>
+(function(){
+const root=document.getElementById('wbs-neural'), el=id=>root.querySelector('#nn-'+id), NS='http://www.w3.org/2000/svg';
+const sig=z=>1/(1+Math.exp(-Math.max(-40,Math.min(40,z))));
+function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
+const target=(x,y)=>(x*y<0?1:0);
+function dataset(n,seed,noise){const r=rng(seed),a=[];for(let i=0;i<n;i++){let x=r()*2-1,y=r()*2-1,t=target(x,y); if(noise&&i%4===0)t=1-t;a.push({x:[x,y],y:t})}return a}
+function create(depth,width){let sizes=[2,...Array(depth).fill(width),1],r=rng(43);return sizes.slice(1).map((n,l)=>Array.from({length:n},()=>({w:Array.from({length:sizes[l]},()=> (r()*2-1)*Math.sqrt(6/(n+sizes[l]))),b:0})))}
+function forward(net,x){let a=[x];for(let i=0;i<net.length;i++)a.push(net[i].map(u=>{let z=u.b+u.w.reduce((s,w,j)=>s+w*a[i][j],0);return i===net.length-1?sig(z):Math.tanh(z)}));return a}
+function train(net,data,lr,l2){let g=net.map(layer=>layer.map(u=>({w:u.w.map(()=>0),b:0})));for(let p of data){let a=forward(net,p.x),delta=[a.at(-1)[0]-p.y];for(let l=net.length-1;l>=0;l--){for(let j=0;j<net[l].length;j++){g[l][j].b+=delta[j];for(let k=0;k<net[l][j].w.length;k++)g[l][j].w[k]+=delta[j]*a[l][k]}if(l>0)delta=a[l].map((v,k)=>(1-v*v)*net[l].reduce((s,u,j)=>s+u.w[k]*delta[j],0))}}for(let l=0;l<net.length;l++)for(let j=0;j<net[l].length;j++){let u=net[l][j],v=g[l][j];u.b-=lr*v.b/data.length;u.w=u.w.map((w,k)=>w-lr*(v.w[k]/data.length+l2*w))}}
+function metrics(net,data){let loss=0,ok=0;for(let p of data){let a=forward(net,p.x).at(-1)[0],v=Math.max(1e-12,Math.min(1-1e-12,a));loss-=p.y*Math.log(v)+(1-p.y)*Math.log(1-v);ok+=Number((a>=.5?1:0)===p.y)}return {loss:loss/data.length,acc:ok/data.length}}
+let net,trainData,valData,epoch,history,prev,selected=[0,0,0];const pts=[[-.8,-.8],[-.8,.8],[.8,-.8],[.8,.8]];
+const fmt=(x,n=3)=>x.toFixed(n).replace('.',',');
+function measure(){let a=metrics(net,trainData),b=metrics(net,valData);history.push({epoch,a,b});return {a,b}}
+function reset(){let d=+el('depth').value,w=+el('width').value,mode=el('data').value;net=create(d,w);trainData=dataset(mode==='clean'?64:16,15,mode==='noise');valData=dataset(160,900,false);epoch=0;history=[];prev=structuredClone(net);selected=[0,0,0];el('width').disabled=d===0;measure();draw()}
+function run(n){prev=structuredClone(net);let lr=+el('rate').value,l2=+el('l2').value;for(let i=0;i<n;i++){train(net,trainData,lr,l2);epoch++;if((i+1)%Math.max(1,Math.floor(n/40))===0||i===n-1)measure()}if(history.length>500)history=[history[0],...history.slice(-499)];draw()}
+function make(svg,tag,attrs,text){let v=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,x])=>v.setAttribute(k,x));if(text!==undefined)v.textContent=text;svg.appendChild(v);return v}
+function setup(svg,h){let w=Math.max(280,Math.round(svg.getBoundingClientRect().width));svg.replaceChildren();svg.setAttribute('viewBox','0 0 '+w+' '+h);return w}
+function drawNet(a){let svg=el('net'),h=a.some(layer=>layer.length>4)?310:250;svg.setAttribute('height',h);let w=setup(svg,h);let coords=a.map((layer,l)=>layer.map((v,j)=>({x:44+(w-88)*l/(a.length-1),y:46+(h-72)*(j+1)/(layer.length+1),v})));
+a.forEach((layer,l)=>{make(svg,'text',{x:coords[l][0].x,y:17,'text-anchor':'middle'},l===0?'Eingabe':l===a.length-1?'Ausgabe':'Hidden '+l)});
+net.forEach((layer,l)=>layer.forEach((u,j)=>u.w.forEach((weight,k)=>{let p=coords[l][k],q=coords[l+1][j],active=selected.join()=== [l,j,k].join();let line=make(svg,'line',{x1:p.x,y1:p.y,x2:q.x,y2:q.y,stroke:weight>=0?'var(--viz-series-1)':'var(--viz-series-2)','stroke-width':Math.min(5,.6+Math.abs(weight)*1.25),'stroke-opacity':active?1:.45});let tip=document.createElementNS(NS,'title');tip.textContent='Gewicht '+fmt(weight)+' · Δ '+fmt(weight-prev[l][j].w[k]);line.appendChild(tip);let hit=make(svg,'line',{x1:p.x,y1:p.y,x2:q.x,y2:q.y,stroke:'transparent','stroke-width':9,'class':'cursor-interaction'});hit.addEventListener('click',()=>{selected=[l,j,k];draw()});})));
+coords.forEach((layer,l)=>layer.forEach((p,j)=>{let r=layer.length>4?12:19;make(svg,'circle',{cx:p.x,cy:p.y,r,fill:'var(--background)',stroke:'var(--border)','stroke-width':1.5});make(svg,'text',{x:p.x,y:p.y+4,'text-anchor':'middle'},fmt(p.v,layer.length>4?1:2))}));
+let [l,j,k]=selected,u=net[l][j],old=prev[l][j].w[k],weight=u.w[k];el('detail').textContent='Gewicht '+(l+1)+': '+(k+1)+' → '+(j+1)+' | vorher '+fmt(old)+' → jetzt '+fmt(weight)+' | Δ '+fmt(weight-old)+' | Bias '+fmt(u.b);
+}
+function drawMap(){let svg=el('map'),w=setup(svg,230),s=Math.min(w-54,180),x=(w-s)/2,y=15,N=28;for(let j=0;j<N;j++)for(let i=0;i<N;i++){let p=forward(net,[-1+2*(i+.5)/N,1-2*(j+.5)/N]).at(-1)[0];make(svg,'rect',{x:x+i*s/N,y:y+j*s/N,width:s/N+.2,height:s/N+.2,fill:p>=.5?'var(--viz-series-1)':'var(--viz-series-2)','fill-opacity':.10+.6*Math.abs(p-.5)*2})}make(svg,'rect',{x,y,width:s,height:s,fill:'none',stroke:'var(--border)'});for(let p of trainData){let px=x+(p.x[0]+1)*s/2,py=y+(1-p.x[1])*s/2;make(svg,p.y?'rect':'circle',p.y?{x:px-3,y:py-3,width:6,height:6,fill:'var(--foreground)'}:{cx:px,cy:py,r:3,fill:'var(--background)',stroke:'var(--foreground)'})}make(svg,'text',{x:x+s/2,y:y+s+22,'text-anchor':'middle'},'Eingabe x₁ (−1 bis +1)');make(svg,'text',{x:x-9,y:y+s/2,transform:'rotate(-90 '+(x-9)+' '+(y+s/2)+')','text-anchor':'middle'},'Eingabe x₂');}
+function drawLoss(){let svg=el('loss'),w=setup(svg,230),L=50,R=w-13,T=15,B=193, ymax=Math.max(.75,...history.flatMap(p=>[p.a.loss,p.b.loss]))*1.08,xmax=Math.max(1,epoch);let X=e=>L+e/xmax*(R-L),Y=z=>B-z/ymax*(B-T);for(let i=0;i<=4;i++){let v=ymax*i/4,y=Y(v);make(svg,'line',{x1:L,x2:R,y1:y,y2:y,stroke:'var(--border)'});make(svg,'text',{x:L-6,y:y+4,'text-anchor':'end'},fmt(v,2))}for(let i=0;i<=2;i++){let v=Math.round(epoch*i/2);make(svg,'text',{x:L+i*(R-L)/2,y:B+16,'text-anchor':i===0?'start':i===2?'end':'middle'},String(v))}make(svg,'rect',{x:L,y:T,width:R-L,height:B-T,fill:'none',stroke:'var(--border)'});['a','b'].forEach((key,i)=>{let color='var(--viz-series-'+(i+1)+')';make(svg,'polyline',{points:history.map(p=>X(p.epoch)+','+Y(p[key].loss)).join(' '),fill:'none',stroke:color,'stroke-width':2,'stroke-dasharray':i?'5 3':'none'});let p=history.at(-1);make(svg,'circle',{cx:X(p.epoch),cy:Y(p[key].loss),r:3,fill:color})});make(svg,'text',{x:(L+R)/2,y:228,'text-anchor':'middle'},'Epochen');make(svg,'text',{x:12,y:(T+B)/2,transform:'rotate(-90 12 '+((T+B)/2)+')','text-anchor':'middle'},'Cross-Entropy')}
+function draw(){const x=pts[+el('sample').value],y=target(...x),a=forward(net,x),p=a.at(-1)[0],m=history.at(-1);el('epoch').textContent='Epoche '+epoch;el('output').textContent=fmt(p)+' / '+y;el('error').textContent=fmt(Math.abs(y-p));el('accuracy').textContent=Math.round(m.a.acc*100)+' % / '+Math.round(m.b.acc*100)+' %';drawNet(a);drawMap();drawLoss()}
+['depth','width','data'].forEach(id=>el(id).addEventListener('change',reset));el('sample').addEventListener('change',draw);el('step').addEventListener('click',()=>run(1));el('100').addEventListener('click',()=>run(100));el('1000').addEventListener('click',()=>run(1000));el('reset').addEventListener('click',reset);reset();new ResizeObserver(draw).observe(root);
+})();
+</script>
+<footer>Ein unabhängiges Lernbeispiel. Nur synthetische Daten, keine KI-API, keine Datenerfassung durch die Anwendung.</footer></main></body></html>
